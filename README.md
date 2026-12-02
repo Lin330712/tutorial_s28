@@ -64,6 +64,6 @@ PHOENIX28 赛季视觉培训文档仓库
  ## 作业五：装甲板模型训练
 
 - **作业内容**：
-      1. 实现装甲板的模型训练，具体说明详见[README.md](./homework/yolo/README.md)
+   实现装甲板的模型训练，具体说明详见[README.md](./homework/yolo/README.md)
   
 - **截止时间**：`12月13号 23：59`
