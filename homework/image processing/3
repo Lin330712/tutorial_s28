@@ -1,1 +1,52 @@
+#include <opencv2/opencv.hpp>
+
+int main(int argc, char* argv[]) {
+    cv::Mat src = cv::imread("/home/lin/桌面/picture/5.png");
+    cv::Mat padded; // 填充后的图像
+    cv::Mat complexI; // 复数形式的频谱图
+
+    cv::cvtColor(src, src, cv::COLOR_BGR2GRAY); // 转换为灰度图
+    src.convertTo(padded, CV_32F); // 转换为浮点型
+
+    int m = cv::getOptimalDFTSize(padded.rows);
+    int n = cv::getOptimalDFTSize(padded.cols);
+    cv::copyMakeBorder(padded, padded, 0, m - padded.rows, 0, n - padded.cols,
+                       cv::BORDER_CONSTANT, cv::Scalar::all(0)); // 填充图像
+
+    cv::dft(padded, complexI, cv::DFT_COMPLEX_OUTPUT); // 傅里叶变换
+
+    // 分成四个象限
+    cv::Mat q0 = complexI(cv::Rect(0, 0, complexI.cols / 2, complexI.rows / 2));
+    cv::Mat q1 = complexI(cv::Rect(complexI.cols / 2, 0, complexI.cols / 2,
+                                   complexI.rows / 2));
+    cv::Mat q2 = complexI(cv::Rect(0, complexI.rows / 2, complexI.cols / 2,
+                                   complexI.rows / 2));
+    cv::Mat q3 = complexI(cv::Rect(complexI.cols / 2, complexI.rows / 2,
+                                   complexI.cols / 2, complexI.rows / 2));
+
+    // 交换象限，将低频部分移到中心
+    cv::Mat tmp;
+    q0.copyTo(tmp);
+    q3.copyTo(q0);
+    tmp.copyTo(q3);
+    q1.copyTo(tmp);
+    q2.copyTo(q1);
+    tmp.copyTo(q2);
+
+    // 显示频谱图
+    cv::Mat plane[] = { cv::Mat::zeros(complexI.size(), CV_32F),
+                        cv::Mat::zeros(complexI.size(), CV_32F) };
+    cv::split(complexI, plane);
+    cv::magnitude(plane[0], plane[1], plane[0]); // 求幅值
+    cv::log(plane[0] + cv::Scalar::all(1), plane[0]); // 对数变换，方便显示
+    cv::normalize(plane[0], plane[0], 0, 1, cv::NORM_MINMAX); // 归一化
+
+    cv::namedWindow("src", cv::WINDOW_NORMAL);
+    cv::namedWindow("complexI", cv::WINDOW_NORMAL);
+    cv::imshow("src", src);
+    cv::imshow("complexI", plane[0]);
+
+    cv::waitKey(0);
+    return 0;
+}
 
