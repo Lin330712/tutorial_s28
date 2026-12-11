@@ -1,1 +1,78 @@
+#include<opencv2/opencv.hpp> 
+#include<vector>
+#include<iostream>
+#include<cmath>
+#include<algorithm>
 
+
+int main(int argc,char* argv[])
+{
+    cv::VideoCapture cap("/home/lin/下载/avi.mp4");
+    cv::Mat src;
+
+    cv::namedWindow("1",cv::WINDOW_NORMAL);
+
+    while(true){
+        if(!cap.read(src)) break;
+        if(src.empty()) break;
+        cv::Mat gray,bin;
+        cv::cvtColor(src,gray,cv::COLOR_BGR2GRAY);
+        cv::threshold(gray,bin,150,255,cv::THRESH_BINARY);
+        
+        std::vector<cv::Mat> ch;
+        cv::Mat blueMask,redMask,d,colorMask;
+        cv::split(src,ch);
+        cv::max(ch[2]-ch[0],0,d);
+        cv::threshold(d,blueMask,40,255,cv::THRESH_BINARY);
+        cv::max(ch[0]-ch[2],0,d);
+        cv::threshold(d,redMask,40,255,cv::THRESH_BINARY); 
+        cv::bitwise_or(blueMask,redMask,colorMask);
+        
+        cv::bitwise_and(bin, colorMask, bin);
+        cv::Mat se = cv::getStructuringElement(cv::MORPH_RECT, cv::Size(3, 3));
+        cv::morphologyEx(bin, bin, cv::MORPH_OPEN, se);
+        
+        std::vector<std::vector<cv::Point>>contours;
+        cv::findContours(bin,contours,cv::RETR_EXTERNAL,cv::CHAIN_APPROX_SIMPLE);
+        
+        cv::Mat result = src.clone();
+
+
+        for(size_t i=0;i<contours.size();++i){
+            double area = cv::contourArea(contours[i]);
+            if(area < 30) continue;
+            
+            cv::RotatedRect rect = cv::minAreaRect(contours[i]);
+            cv::Size2f s = rect.size;
+            double len = std::max(s.width, s.height); 
+            double wid = std::min(s.width, s.height);  
+            if(wid < 1 || len/wid < 2.0) continue;
+            
+            double a = (s.width < s.height) ? rect.angle : rect.angle + 90.0;
+            double tilt = std::abs(std::fmod(a + 90.0, 180.0) - 90.0);
+            if(tilt>50.0) continue;
+            
+            cv::Point2f cur[4];
+            rect.points(cur);
+            std::sort(cur, cur + 4, [](cv::Point2f a, cv::Point2f b){
+                return a.y < b.y;
+            });
+            if(cur[0].x > cur[1].x) std::swap(cur[0], cur[1]); 
+            if(cur[2].x < cur[3].x) std::swap(cur[2], cur[3]);
+
+            
+            for(int j=0;j<4;++j) cv::line(result,cur[j],cur[(j+1)%4],cv::Scalar(0,255,0),2);
+        
+            cv::imshow("1",result);
+            int key = cv::waitKey(1) & 0xFF;
+            if(key == 27||key == 'q') break;
+        }
+    }
+
+    cap.release();
+    cv::destroyAllWindows();
+    
+    
+        
+    return 0;    
+}
